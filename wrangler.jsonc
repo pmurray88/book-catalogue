@@ -17,7 +17,7 @@
       "binding": "DB",
       "database_name": "book-catalogue",
       // Filled in when the remote database is created (wrangler d1 create book-catalogue).
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "e9240811-a41b-46f6-a325-9cd39c13d588",
       "migrations_dir": "migrations"
     }
   ],
