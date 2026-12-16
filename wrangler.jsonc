@@ -27,7 +27,8 @@
   "vars": {
     // Public URL used in magic link emails. Overridden in .dev.vars locally.
     "APP_URL": "https://book-catalogue.example.workers.dev",
-    "EMAIL_FROM": "Book Catalogue <login@example.com>",
+    // Resend test sender until a domain is verified; change to an address on your domain then.
+    "EMAIL_FROM": "Book Catalogue <onboarding@resend.dev>",
     // Comma-separated allowlist. Empty means anyone can sign in.
     "ALLOWED_EMAILS": ""
   }
