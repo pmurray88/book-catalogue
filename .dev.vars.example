@@ -1,0 +1,5 @@
+APP_URL=http://localhost:5173
+# In local dev the magic link is printed to the terminal and returned to the UI instead of emailed.
+DEV_SHOW_LINK=true
+# RESEND_API_KEY=
+# GOOGLE_BOOKS_API_KEY=

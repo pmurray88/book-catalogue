@@ -1,0 +1,110 @@
+// Thin client for the versioned JSON API. The web app uses only these endpoints,
+// so a native client can do everything the web app can.
+
+export type Role = "owner" | "editor" | "viewer";
+export type ListKind = "owned" | "wishlist";
+
+export interface User { id: string; email: string; name: string | null }
+export interface Catalogue { id: string; name: string; role: Role; book_count: number; wishlist_count: number }
+export interface Book {
+  id: string;
+  catalogueId: string;
+  list: ListKind;
+  isbn13: string | null;
+  isbn10: string | null;
+  title: string;
+  authors: string[];
+  publisher: string | null;
+  year: number | null;
+  coverUrl: string | null;
+  shopUrl: string | null;
+  notes: string | null;
+  removed: { at: number; reason: string; note: string | null } | null;
+  addedBy: string;
+  addedAt: number;
+  updatedBy: string | null;
+  updatedAt: number | null;
+}
+export interface Lookup {
+  isbn13: string;
+  isbn10: string | null;
+  title: string;
+  authors: string[];
+  publisher: string | null;
+  year: number | null;
+  coverUrl: string | null;
+  source: string;
+}
+export interface BookInput {
+  list?: ListKind;
+  isbn?: string | null;
+  title?: string;
+  authors?: string[];
+  publisher?: string | null;
+  year?: number | null;
+  coverUrl?: string | null;
+  shopUrl?: string | null;
+  notes?: string | null;
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, { ...init, headers, credentials: "same-origin" });
+  } catch {
+    throw new ApiError(0, "You're offline. Connect to the internet and try again.");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? "Something went wrong");
+  return data as T;
+}
+
+const json = (body: unknown) => JSON.stringify(body);
+const books = (cid: string) => `/catalogues/${cid}/books`;
+
+export const api = {
+  requestLink: (email: string) => call<{ ok: true; devLink?: string }>("/auth/request", { method: "POST", body: json({ email }) }),
+  verify: (token: string) => call<{ user: User }>("/auth/verify", { method: "POST", body: json({ token }) }),
+  logout: () => call("/auth/logout", { method: "POST" }),
+  me: () => call<{ user: User }>("/me"),
+
+  catalogues: () => call<{ catalogues: Catalogue[] }>("/catalogues"),
+  createCatalogue: (name: string) => call<{ catalogue: Catalogue }>("/catalogues", { method: "POST", body: json({ name }) }),
+  renameCatalogue: (cid: string, name: string) => call("/catalogues/" + cid, { method: "PATCH", body: json({ name }) }),
+
+  lookup: (isbn: string) => call<{ book: Lookup }>(`/lookup/${encodeURIComponent(isbn)}`),
+
+  listBooks: (cid: string, opts: { list?: ListKind; removed?: boolean; q?: string; sort?: string }) => {
+    const p = new URLSearchParams();
+    if (opts.list) p.set("list", opts.list);
+    if (opts.removed) p.set("removed", "1");
+    if (opts.q) p.set("q", opts.q);
+    if (opts.sort) p.set("sort", opts.sort);
+    return call<{ books: Book[] }>(`${books(cid)}?${p}`);
+  },
+  checkDuplicate: (cid: string, isbn: string) =>
+    call<{ duplicate: { id: string; list: ListKind; title: string } | null }>(`${books(cid)}/check?isbn=${encodeURIComponent(isbn)}`),
+  getBook: (cid: string, bid: string) => call<{ book: Book }>(`${books(cid)}/${bid}`),
+  addBook: (cid: string, input: BookInput) => call<{ book: Book }>(books(cid), { method: "POST", body: json(input) }),
+  updateBook: (cid: string, bid: string, input: BookInput) => call<{ book: Book }>(`${books(cid)}/${bid}`, { method: "PATCH", body: json(input) }),
+  uploadCover: (cid: string, bid: string, file: File) => {
+    const form = new FormData();
+    form.append("cover", file);
+    return call<{ book: Book }>(`${books(cid)}/${bid}/cover`, { method: "PUT", body: form });
+  },
+  bought: (cid: string, bid: string) => call<{ book: Book }>(`${books(cid)}/${bid}/bought`, { method: "POST" }),
+  removeBook: (cid: string, bid: string, reason: string, note: string) =>
+    call(`${books(cid)}/${bid}/remove`, { method: "POST", body: json({ reason, note }) }),
+  restoreBook: (cid: string, bid: string) => call<{ book: Book }>(`${books(cid)}/${bid}/restore`, { method: "POST" }),
+  deleteWishlistItem: (cid: string, bid: string) => call(`${books(cid)}/${bid}`, { method: "DELETE" }),
+};
+
+export const canEdit = (role?: Role) => role === "owner" || role === "editor";

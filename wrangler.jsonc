@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "book-catalogue",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // The React app is built by Vite and served as static assets.
+  // Any path that isn't a file falls back to index.html (client-side routing),
+  // except /api/*, which always runs the Worker.
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "book-catalogue",
+      // Filled in when the remote database is created (wrangler d1 create book-catalogue).
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "COVERS", "bucket_name": "book-catalogue-covers" }
+  ],
+  "vars": {
+    // Public URL used in magic link emails. Overridden in .dev.vars locally.
+    "APP_URL": "https://book-catalogue.example.workers.dev",
+    "EMAIL_FROM": "Book Catalogue <login@example.com>",
+    // Comma-separated allowlist. Empty means anyone can sign in.
+    "ALLOWED_EMAILS": ""
+  }
+  // Secrets (set with `wrangler secret put`): RESEND_API_KEY, GOOGLE_BOOKS_API_KEY (optional)
+}

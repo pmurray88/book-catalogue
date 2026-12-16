@@ -1,0 +1,56 @@
+# Book Catalogue
+
+A home library for a family: scan a book's barcode to add it, see the covers, keep track of books sold or donated, and keep a wishlist that relatives can see when buying presents.
+
+Built on Cloudflare's free tier as a portfolio project.
+
+## Features (beta)
+- **Passwordless sign-in** with a one-time email link; sessions last 60 days per device.
+- **Barcode scanning** in the phone browser (ZXing), with ISBN lookup via Open Library and Google Books as fallback.
+- **Covers** copied into R2 so they load fast and never break; upload your own photo when none is found.
+- **Catalogue** with search, sort, edit, and remove with a reason (sold, donated, lost, other) and restore.
+- **Wishlist** with shop links and one-tap "Bought it" to move a book into the catalogue.
+- **Per-catalogue roles** (owner, editor, viewer) enforced on every API call.
+- **Installable PWA** with offline browsing of the last-loaded catalogue.
+
+## Architecture
+
+```
+ Phone / browser (React PWA)            future iOS app
+            │  cookie                         │  Bearer token
+            └──────────────┬──────────────────┘
+                           ▼
+           Cloudflare Worker  /api/v1  (Hono)
+             │            │             │
+          D1 (SQL)    R2 (covers)   Open Library / Google Books
+```
+
+One Worker serves both the static React build and the JSON API. The UI uses only the public `/api/v1` endpoints, so a native client can be added without backend changes.
+
+## Running locally
+
+```bash
+npm install
+cp .dev.vars.example .dev.vars
+npm run db:migrate:local
+npm run dev
+```
+
+Open http://localhost:5173, enter any email and use the on-screen development link to sign in.
+
+## API overview
+
+| Method | Path | Role |
+| --- | --- | --- |
+| POST | `/api/v1/auth/request` | – |
+| POST | `/api/v1/auth/verify` | – |
+| POST | `/api/v1/auth/logout` | signed in |
+| GET | `/api/v1/me` | signed in |
+| GET | `/api/v1/lookup/:isbn` | signed in |
+| GET/POST | `/api/v1/catalogues` | signed in |
+| GET | `/api/v1/catalogues/:id/books?list=&removed=&q=&sort=` | viewer |
+| POST | `/api/v1/catalogues/:id/books` | editor |
+| PATCH | `/api/v1/catalogues/:id/books/:bookId` | editor |
+| PUT | `/api/v1/catalogues/:id/books/:bookId/cover` | editor |
+| POST | `/api/v1/catalogues/:id/books/:bookId/bought` \| `remove` \| `restore` | editor |
+| DELETE | `/api/v1/catalogues/:id/books/:bookId` (wishlist only) | editor |
