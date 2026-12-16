@@ -7,6 +7,7 @@ import { fail } from "./lib/errors";
 import { auth } from "./routes/auth";
 import { catalogues } from "./routes/catalogues";
 import { books } from "./routes/books";
+import { members } from "./routes/members";
 
 const api = new Hono<AppEnv>();
 
@@ -48,6 +49,7 @@ api.get("/lookup/:isbn", async (c) => {
 
 api.route("/catalogues", catalogues);
 api.route("/catalogues/:cid/books", books);
+api.route("/catalogues/:cid/members", members);
 
 const app = new Hono<AppEnv>();
 app.route("/api/v1", api);

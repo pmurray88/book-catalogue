@@ -10,6 +10,7 @@ Built on Cloudflare's free tier as a portfolio project.
 - **Covers** from Open Library or Google Books; with R2 turned on they're copied into storage and you can upload your own photo.
 - **Catalogue** with search, sort, edit, and remove with a reason (sold, donated, lost, other) and restore.
 - **Wishlist** with shop links and one-tap "Bought it" to move a book into the catalogue.
+- **Sharing**: invite people by email as viewer or editor, change roles or remove access; invites are picked up when the person first signs in.
 - **Per-catalogue roles** (owner, editor, viewer) enforced on every API call.
 - **Installable PWA** with offline browsing of the last-loaded catalogue.
 
@@ -54,3 +55,8 @@ Open http://localhost:5173, enter any email and use the on-screen development li
 | PUT | `/api/v1/catalogues/:id/books/:bookId/cover` | editor |
 | POST | `/api/v1/catalogues/:id/books/:bookId/bought` \| `remove` \| `restore` | editor |
 | DELETE | `/api/v1/catalogues/:id/books/:bookId` (wishlist only) | editor |
+| GET | `/api/v1/catalogues/:id/members` | viewer |
+| POST | `/api/v1/catalogues/:id/members/invites` | owner |
+| DELETE | `/api/v1/catalogues/:id/members/invites/:inviteId` | owner |
+| PATCH | `/api/v1/catalogues/:id/members/:userId` | owner |
+| DELETE | `/api/v1/catalogues/:id/members/:userId` | owner, or yourself to leave |

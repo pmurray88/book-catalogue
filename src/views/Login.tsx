@@ -3,7 +3,7 @@ import { api, ApiError } from "../api";
 import { navigate } from "../router";
 
 export function LoginView() {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => new URLSearchParams(location.search).get("email") ?? "");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
   const [devLink, setDevLink] = useState<string | null>(null);

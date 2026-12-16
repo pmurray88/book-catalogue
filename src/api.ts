@@ -48,6 +48,9 @@ export interface BookInput {
   notes?: string | null;
 }
 
+export interface Member { userId: string; email: string; role: Role; joinedAt: number; isYou: boolean }
+export interface Invite { id: string; email: string; role: Role; createdAt: number }
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -105,6 +108,12 @@ export const api = {
   removeBook: (cid: string, bid: string, reason: string, note: string) =>
     call(`${books(cid)}/${bid}/remove`, { method: "POST", body: json({ reason, note }) }),
   restoreBook: (cid: string, bid: string) => call<{ book: Book }>(`${books(cid)}/${bid}/restore`, { method: "POST" }),
+  members: (cid: string) => call<{ members: Member[]; invites: Invite[]; yourRole: Role }>(`/catalogues/${cid}/members`),
+  invite: (cid: string, email: string, role: "editor" | "viewer") =>
+    call<{ added: boolean; emailSent: boolean }>(`/catalogues/${cid}/members/invites`, { method: "POST", body: json({ email, role }) }),
+  cancelInvite: (cid: string, id: string) => call(`/catalogues/${cid}/members/invites/${id}`, { method: "DELETE" }),
+  setRole: (cid: string, userId: string, role: Role) => call(`/catalogues/${cid}/members/${userId}`, { method: "PATCH", body: json({ role }) }),
+  removeMember: (cid: string, userId: string) => call(`/catalogues/${cid}/members/${userId}`, { method: "DELETE" }),
   deleteWishlistItem: (cid: string, bid: string) => call(`${books(cid)}/${bid}`, { method: "DELETE" }),
 };
 

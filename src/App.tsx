@@ -5,6 +5,7 @@ import { LoginView, VerifyView } from "./views/Login";
 import CatalogueView from "./views/CatalogueView";
 import AddView from "./views/AddView";
 import BookView from "./views/BookView";
+import SharingView from "./views/SharingView";
 
 type Auth = { status: "loading" } | { status: "out" } | { status: "in"; user: User; features: Features };
 
@@ -56,6 +57,7 @@ export default function App() {
   if (path === "/add") {
     return <AddView catalogue={catalogue} list={params.get("list") === "wishlist" ? "wishlist" : "owned"} onChanged={loadCatalogues} />;
   }
+  if (path === "/sharing") return <SharingView catalogue={catalogue} onChanged={loadCatalogues} />;
   const bookMatch = path.match(/^\/book\/([\w-]+)$/);
   if (bookMatch) return <BookView catalogue={catalogue} bookId={bookMatch[1]} coverUploads={auth.features.coverUploads} onChanged={loadCatalogues} />;
 
@@ -79,6 +81,9 @@ export default function App() {
           <summary aria-label="Account menu">☰</summary>
           <div className="menu-panel">
             <p className="muted">{auth.user.email}</p>
+            <button className="secondary" onClick={() => navigate("/sharing")}>
+              {catalogue.role === "owner" ? "Share this catalogue" : "Who can see this"}
+            </button>
             <button className="secondary" onClick={signOut}>
               Sign out
             </button>
