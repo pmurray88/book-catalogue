@@ -5,6 +5,8 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  "workers_dev": true,
+  "preview_urls": false,
   // The React app is built by Vite and served as static assets.
   // Any path that isn't a file falls back to index.html (client-side routing),
   // except /api/*, which always runs the Worker.
@@ -26,7 +28,7 @@
   // "r2_buckets": [{ "binding": "COVERS", "bucket_name": "book-catalogue-covers" }],
   "vars": {
     // Public URL used in magic link emails. Overridden in .dev.vars locally.
-    "APP_URL": "https://book-catalogue.example.workers.dev",
+    "APP_URL": "https://book-catalogue.pmapps-scot.workers.dev",
     // Resend test sender until a domain is verified; change to an address on your domain then.
     "EMAIL_FROM": "Book Catalogue <onboarding@resend.dev>",
     // Comma-separated allowlist. Empty means anyone can sign in.
