@@ -64,7 +64,11 @@ async function googleBooks(isbn13: string, key?: string): Promise<BookLookup | n
   url.searchParams.set("q", `isbn:${isbn13}`);
   if (key) url.searchParams.set("key", key);
   const res = await fetch(url);
-  if (!res.ok) return null;
+  if (!res.ok) {
+    // Without an API key Google shares one daily quota across all callers, so 429s are common.
+    console.warn(`Google Books lookup failed for ${isbn13}: ${res.status}${key ? "" : " (no API key set)"}`);
+    return null;
+  }
   const data = (await res.json()) as { items?: { volumeInfo: any }[] };
   const v = data.items?.[0]?.volumeInfo;
   if (!v?.title) return null;

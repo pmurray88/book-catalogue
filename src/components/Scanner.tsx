@@ -13,12 +13,14 @@ export default function Scanner({ onScan }: { onScan: (code: string) => void }) 
   useEffect(() => {
     const hints = new Map();
     hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13]);
+    // Slower per frame but much better on glossy, curved or small barcodes.
+    hints.set(DecodeHintType.TRY_HARDER, true);
     const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 150 });
     let controls: IScannerControls | undefined;
     let cancelled = false;
 
     reader
-      .decodeFromConstraints({ video: { facingMode: "environment", width: { ideal: 1280 } } }, video.current!, (result) => {
+      .decodeFromConstraints({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } }, video.current!, (result) => {
         const code = result?.getText();
         // Book barcodes start 978 or 979; ignore price add-ons and other EANs.
         if (code && /^97[89]\d{10}$/.test(code) && code !== last.current) {
