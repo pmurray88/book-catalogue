@@ -15,7 +15,7 @@ api.route("/auth", auth);
 /** Cover images from R2. Keys are unguessable, so <img> tags can load them without auth headers. */
 api.get("/covers/*", async (c) => {
   const key = c.req.path.replace(/^\/api\/v1\/covers\//, "");
-  const obj = await c.env.COVERS.get(key);
+  const obj = await c.env.COVERS?.get(key);
   if (!obj) return c.notFound();
   return new Response(obj.body, {
     headers: {
@@ -28,7 +28,7 @@ api.get("/covers/*", async (c) => {
 
 api.use("/*", requireUser);
 
-api.get("/me", (c) => c.json({ user: c.get("user") }));
+api.get("/me", (c) => c.json({ user: c.get("user"), features: { coverUploads: Boolean(c.env.COVERS) } }));
 
 /** ISBN lookup: Open Library, then Google Books. Results are cached at the edge for a day. */
 api.get("/lookup/:isbn", async (c) => {

@@ -13,7 +13,17 @@ const REASONS = [
 
 const fmt = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-export default function BookView({ catalogue, bookId, onChanged }: { catalogue: Catalogue; bookId: string; onChanged: () => void }) {
+export default function BookView({
+  catalogue,
+  bookId,
+  coverUploads,
+  onChanged,
+}: {
+  catalogue: Catalogue;
+  bookId: string;
+  coverUploads: boolean;
+  onChanged: () => void;
+}) {
   const [book, setBook] = useState<Book | null>(null);
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
   const [error, setError] = useState<string | null>(null);
@@ -153,6 +163,7 @@ export default function BookView({ catalogue, bookId, onChanged }: { catalogue: 
                   <button className="secondary" onClick={() => setMode("edit")}>
                     Edit details
                   </button>
+                  {coverUploads && (
                   <label className="button secondary file-button">
                     {book.coverUrl ? "Replace cover photo" : "Add cover photo"}
                     <input
@@ -165,6 +176,7 @@ export default function BookView({ catalogue, bookId, onChanged }: { catalogue: 
                       }}
                     />
                   </label>
+                  )}
                   {book.list === "wishlist" ? (
                     <button
                       className="danger"

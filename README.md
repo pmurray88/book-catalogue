@@ -7,7 +7,7 @@ Built on Cloudflare's free tier as a portfolio project.
 ## Features (beta)
 - **Passwordless sign-in** with a one-time email link; sessions last 60 days per device.
 - **Barcode scanning** in the phone browser (ZXing), with ISBN lookup via Open Library and Google Books as fallback.
-- **Covers** copied into R2 so they load fast and never break; upload your own photo when none is found.
+- **Covers** from Open Library or Google Books; with R2 turned on they're copied into storage and you can upload your own photo.
 - **Catalogue** with search, sort, edit, and remove with a reason (sold, donated, lost, other) and restore.
 - **Wishlist** with shop links and one-tap "Bought it" to move a book into the catalogue.
 - **Per-catalogue roles** (owner, editor, viewer) enforced on every API call.

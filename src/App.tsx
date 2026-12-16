@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, type Catalogue, type User } from "./api";
+import { api, ApiError, type Catalogue, type Features, type User } from "./api";
 import { navigate, useLocation } from "./router";
 import { LoginView, VerifyView } from "./views/Login";
 import CatalogueView from "./views/CatalogueView";
 import AddView from "./views/AddView";
 import BookView from "./views/BookView";
 
-type Auth = { status: "loading" } | { status: "out" } | { status: "in"; user: User };
+type Auth = { status: "loading" } | { status: "out" } | { status: "in"; user: User; features: Features };
 
 export default function App() {
   const { path, search } = useLocation();
@@ -17,7 +17,7 @@ export default function App() {
   const loadMe = useCallback(() => {
     api
       .me()
-      .then((r) => setAuth({ status: "in", user: r.user }))
+      .then((r) => setAuth({ status: "in", user: r.user, features: r.features }))
       .catch((e) => {
         if (e instanceof ApiError && e.status === 401) setAuth({ status: "out" });
         else setAuth((a) => (a.status === "loading" ? { status: "out" } : a));
@@ -57,7 +57,7 @@ export default function App() {
     return <AddView catalogue={catalogue} list={params.get("list") === "wishlist" ? "wishlist" : "owned"} onChanged={loadCatalogues} />;
   }
   const bookMatch = path.match(/^\/book\/([\w-]+)$/);
-  if (bookMatch) return <BookView catalogue={catalogue} bookId={bookMatch[1]} onChanged={loadCatalogues} />;
+  if (bookMatch) return <BookView catalogue={catalogue} bookId={bookMatch[1]} coverUploads={auth.features.coverUploads} onChanged={loadCatalogues} />;
 
   const tab = params.get("tab");
   return (

@@ -5,6 +5,7 @@ export type Role = "owner" | "editor" | "viewer";
 export type ListKind = "owned" | "wishlist";
 
 export interface User { id: string; email: string; name: string | null }
+export interface Features { coverUploads: boolean }
 export interface Catalogue { id: string; name: string; role: Role; book_count: number; wishlist_count: number }
 export interface Book {
   id: string;
@@ -74,7 +75,7 @@ export const api = {
   requestLink: (email: string) => call<{ ok: true; devLink?: string }>("/auth/request", { method: "POST", body: json({ email }) }),
   verify: (token: string) => call<{ user: User }>("/auth/verify", { method: "POST", body: json({ token }) }),
   logout: () => call("/auth/logout", { method: "POST" }),
-  me: () => call<{ user: User }>("/me"),
+  me: () => call<{ user: User; features: Features }>("/me"),
 
   catalogues: () => call<{ catalogues: Catalogue[] }>("/catalogues"),
   createCatalogue: (name: string) => call<{ catalogue: Catalogue }>("/catalogues", { method: "POST", body: json({ name }) }),

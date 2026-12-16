@@ -7,6 +7,6 @@ export interface User {
 }
 
 export type AppEnv = {
-  Bindings: Env & { RESEND_API_KEY?: string; GOOGLE_BOOKS_API_KEY?: string; DEV_SHOW_LINK?: string };
+  Bindings: Env & { COVERS?: R2Bucket; RESEND_API_KEY?: string; GOOGLE_BOOKS_API_KEY?: string; DEV_SHOW_LINK?: string };
   Variables: { user: User; sessionId: string };
 };

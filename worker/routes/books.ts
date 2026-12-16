@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../lib/types";
 import { requireRole } from "../lib/access";
 import { fail } from "../lib/errors";
-import { storeCoverFromUrl, storeUploadedCover } from "../lib/covers";
+import { resolveCover, storeUploadedCover } from "../lib/covers";
 import { toIsbn10, toIsbn13 } from "../lib/isbn";
 import { newId, now } from "../lib/util";
 
@@ -26,6 +26,7 @@ interface BookRow {
   publisher: string | null;
   year: number | null;
   cover_key: string | null;
+  cover_url: string | null;
   shop_url: string | null;
   notes: string | null;
   removed_at: number | null;
@@ -50,7 +51,7 @@ const toJson = (b: BookRow) => ({
   authors: JSON.parse(b.authors) as string[],
   publisher: b.publisher,
   year: b.year,
-  coverUrl: b.cover_key ? `/api/v1/covers/${b.cover_key}` : null,
+  coverUrl: b.cover_key ? `/api/v1/covers/${b.cover_key}` : b.cover_url,
   shopUrl: b.shop_url,
   notes: b.notes,
   removed: b.removed_at ? { at: b.removed_at, reason: b.removed_reason, note: b.removed_note } : null,
@@ -137,10 +138,10 @@ books.post("/", async (c) => {
   if (input.isbn && !isbn13) return fail(400, "That ISBN doesn't look right");
 
   const id = newId();
-  const coverKey = input.coverUrl ? await storeCoverFromUrl(c.env.COVERS, id, input.coverUrl).catch(() => null) : null;
+  const cover = await resolveCover(c.env.COVERS, id, input.coverUrl);
   await c.env.DB.prepare(
-    `INSERT INTO books (id, catalogue_id, list, isbn13, isbn10, title, authors, publisher, year, cover_key, shop_url, notes, added_by, added_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO books (id, catalogue_id, list, isbn13, isbn10, title, authors, publisher, year, cover_key, cover_url, shop_url, notes, added_by, added_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -152,7 +153,8 @@ books.post("/", async (c) => {
       JSON.stringify((input.authors ?? []).map((a) => a.trim()).filter(Boolean)),
       input.publisher?.trim() || null,
       input.year ?? null,
-      coverKey,
+      cover.cover_key,
+      cover.cover_url,
       cleanUrl(input.shopUrl),
       input.notes?.trim() || null,
       user.id,
@@ -205,14 +207,15 @@ books.patch("/:bid", async (c) => {
   if (input.notes !== undefined) set("notes", input.notes?.trim() || null);
   if (input.list !== undefined) set("list", input.list === "wishlist" ? "wishlist" : "owned");
   if (input.coverUrl !== undefined) {
-    const key = input.coverUrl ? await storeCoverFromUrl(c.env.COVERS, bid, input.coverUrl).catch(() => null) : null;
-    set("cover_key", key);
+    const cover = await resolveCover(c.env.COVERS, bid, input.coverUrl);
+    set("cover_key", cover.cover_key);
+    set("cover_url", cover.cover_url);
   }
   if (!sets.length) return c.json({ book: toJson(existing) });
   set("updated_by", user.id);
   set("updated_at", now());
   await c.env.DB.prepare(`UPDATE books SET ${sets.join(", ")} WHERE id = ?`).bind(...params, bid).run();
-  if (existing.cover_key && input.coverUrl !== undefined) await c.env.COVERS.delete(existing.cover_key);
+  if (existing.cover_key && input.coverUrl !== undefined) await c.env.COVERS?.delete(existing.cover_key);
   return c.json({ book: toJson(await loadBook(c, cid, bid)) });
 });
 
@@ -223,12 +226,13 @@ books.put("/:bid/cover", async (c) => {
   const user = c.get("user");
   await requireRole(c.env.DB, cid, user.id, "editor");
   const existing = await loadBook(c, cid, bid);
+  if (!c.env.COVERS) return fail(400, "Cover photos aren't turned on yet");
   const form = await c.req.formData();
   const file = form.get("cover");
   if (!(file instanceof File)) return fail(400, "No image uploaded");
   const key = await storeUploadedCover(c.env.COVERS, bid, file);
   if (!key) return fail(400, "Upload an image under 5 MB");
-  await c.env.DB.prepare("UPDATE books SET cover_key = ?, updated_by = ?, updated_at = ? WHERE id = ?").bind(key, user.id, now(), bid).run();
+  await c.env.DB.prepare("UPDATE books SET cover_key = ?, cover_url = NULL, updated_by = ?, updated_at = ? WHERE id = ?").bind(key, user.id, now(), bid).run();
   if (existing.cover_key) await c.env.COVERS.delete(existing.cover_key);
   return c.json({ book: toJson(await loadBook(c, cid, bid)) });
 });
@@ -282,6 +286,6 @@ books.delete("/:bid", async (c) => {
   const existing = await loadBook(c, cid, bid);
   if (existing.list !== "wishlist") return fail(409, "Use remove for books in the catalogue");
   await c.env.DB.prepare("DELETE FROM books WHERE id = ?").bind(bid).run();
-  if (existing.cover_key) await c.env.COVERS.delete(existing.cover_key);
+  if (existing.cover_key) await c.env.COVERS?.delete(existing.cover_key);
   return c.json({ ok: true });
 });

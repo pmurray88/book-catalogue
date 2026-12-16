@@ -5,7 +5,7 @@ https://claude.ai/artifact/LacsDv1yoARnEVhNSywUyt (read it with the Claude Docs 
 
 ## Stack
 - React 19 + Vite (`src/`), served as static assets by the same Worker.
-- Cloudflare Worker JSON API with Hono (`worker/`), mounted at `/api/v1`. D1 (`DB`) for data, R2 (`COVERS`) for cover images.
+- Cloudflare Worker JSON API with Hono (`worker/`), mounted at `/api/v1`. D1 (`DB`) for data, optional R2 (`COVERS`) for cover images.
 - Config: `wrangler.jsonc`. Vite uses `@cloudflare/vite-plugin` **v1** (v2 needs the `cf` CLI's `cloudflare.config.ts`; migrate deliberately, not by accident).
 - Free tier only. Don't add paid products or bindings.
 
@@ -15,7 +15,7 @@ https://claude.ai/artifact/LacsDv1yoARnEVhNSywUyt (read it with the Claude Docs 
 - Every catalogue-scoped handler calls `requireRole()` (`worker/lib/access.ts`) before touching data. Non-members get 404, under-privileged members 403. Never rely on the UI hiding buttons.
 - Schema changes go in a new numbered file in `migrations/`; never edit an applied migration.
 - Owned books and wishlist items share the `books` table (`list` = `owned` | `wishlist`). Removing an owned book is a soft delete (`removed_at` + reason); wishlist items are hard-deleted.
-- ISBN lookup: Open Library first, Google Books fallback (`worker/lib/isbn.ts`). Covers are copied into R2 on save.
+- ISBN lookup: Open Library first, Google Books fallback (`worker/lib/isbn.ts`). R2 is optional: without the `COVERS` binding (current state), covers are stored as links (`cover_url`) and photo uploads are off; with it, covers are copied into R2 (`cover_key`).
 - UK English in UI copy. Mobile-first, 48px tap targets, WCAG 2.2 AA contrast, works in light and dark mode.
 
 ## Commands

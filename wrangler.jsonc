@@ -21,9 +21,9 @@
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [
-    { "binding": "COVERS", "bucket_name": "book-catalogue-covers" }
-  ],
+  // Optional R2 storage for covers. While it's left out, covers link straight to
+  // Open Library / Google Books and cover photo uploads are turned off. To enable:
+  // "r2_buckets": [{ "binding": "COVERS", "bucket_name": "book-catalogue-covers" }],
   "vars": {
     // Public URL used in magic link emails. Overridden in .dev.vars locally.
     "APP_URL": "https://book-catalogue.example.workers.dev",
