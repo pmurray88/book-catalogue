@@ -59,6 +59,9 @@ export default function App() {
   const signOut = async () => {
     await api.logout().catch(() => {});
     localStorage.removeItem("catalogue");
+    // Don't leave this person's books on a shared device.
+    Object.keys(localStorage).filter((k) => k.startsWith("books:")).forEach((k) => localStorage.removeItem(k));
+    if ("caches" in window) caches.keys().then((ks) => ks.filter((k) => !k.startsWith("bc-covers")).forEach((k) => caches.delete(k)));
     setAuth({ status: "out" });
     navigate("/", true);
   };

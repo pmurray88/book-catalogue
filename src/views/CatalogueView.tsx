@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, canEdit, type Book, type Catalogue } from "../api";
+import { api, ApiError, canEdit, type Book, type Catalogue } from "../api";
+import { loadList, saveList, searchAndSort } from "../offline";
 import { navigate } from "../router";
 import Cover from "../components/Cover";
 
@@ -11,6 +12,8 @@ export default function CatalogueView({ catalogue, tab }: { catalogue: Catalogue
   const [q, setQ] = useState("");
   const [sort, setSort] = useState(() => localStorage.getItem("sort") ?? "added");
 
+  const [offline, setOffline] = useState(false);
+
   useEffect(() => {
     localStorage.setItem("sort", sort);
     const t = setTimeout(() => {
@@ -19,8 +22,17 @@ export default function CatalogueView({ catalogue, tab }: { catalogue: Catalogue
         .then((r) => {
           setBooks(r.books);
           setError(null);
+          setOffline(false);
+          if (!q) saveList(catalogue.id, tab, r.books);
         })
-        .catch((e) => setError(e.message));
+        .catch((e) => {
+          const saved = e instanceof ApiError && e.status === 0 ? loadList(catalogue.id, tab) : null;
+          if (saved) {
+            setBooks(searchAndSort(saved, q, sort));
+            setError(null);
+            setOffline(true);
+          } else setError(e.message);
+        });
     }, q ? 250 : 0);
     return () => clearTimeout(t);
   }, [catalogue.id, tab, q, sort]);
@@ -50,6 +62,7 @@ export default function CatalogueView({ catalogue, tab }: { catalogue: Catalogue
       </div>
 
       {error && <p className="error" role="alert">{error}</p>}
+      {offline && <p className="notice" role="status">You're offline, so this is the copy saved on this device.</p>}
       {books === null && !error && <p className="muted">Loading…</p>}
       {books?.length === 0 && (
         <p className="empty">
