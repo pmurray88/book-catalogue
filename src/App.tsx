@@ -7,7 +7,7 @@ import AddView from "./views/AddView";
 import BookView from "./views/BookView";
 import SharingView from "./views/SharingView";
 
-type Auth = { status: "loading" } | { status: "out" } | { status: "in"; user: User; features: Features };
+type Auth = { status: "loading" } | { status: "out" } | { status: "offline" } | { status: "in"; user: User; features: Features };
 
 export default function App() {
   const { path, search } = useLocation();
@@ -21,6 +21,7 @@ export default function App() {
       .then((r) => setAuth({ status: "in", user: r.user, features: r.features }))
       .catch((e) => {
         if (e instanceof ApiError && e.status === 401) setAuth({ status: "out" });
+        else if (e instanceof ApiError && e.status === 0) setAuth((a) => (a.status === "in" ? a : { status: "offline" }));
         else setAuth((a) => (a.status === "loading" ? { status: "out" } : a));
       });
   }, []);
@@ -37,6 +38,14 @@ export default function App() {
   if (path === "/auth/verify") return <VerifyView onSignedIn={loadMe} />;
   if (auth.status === "loading") return <main className="centered muted">Loading…</main>;
   if (auth.status === "out") return <LoginView />;
+  if (auth.status === "offline") {
+    return (
+      <main className="centered">
+        <p>You're offline, and this device hasn't saved the catalogue yet. Connect to the internet and try again.</p>
+        <button onClick={() => location.reload()}>Try again</button>
+      </main>
+    );
+  }
 
   const catalogue = catalogues.find((c) => c.id === currentId) ?? catalogues[0];
   if (!catalogue) return <main className="centered muted">Loading your catalogue…</main>;

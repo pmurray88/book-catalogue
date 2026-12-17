@@ -4,13 +4,27 @@
 //   after the first view and work offline.
 // - Catalogue reads and page loads: network first, last response kept for offline browsing.
 // - Writes, sign-in and ISBN lookups always go to the network.
-const CACHE = "bc-v2";
+const CACHE = "bc-v4";
+// Asset responses carry "Vary: Origin", and module scripts are requested with an Origin
+// header, so lookups must ignore Vary or cached scripts never match offline.
+const MATCH = { ignoreVary: true };
 const COVERS = "bc-covers-v1";
 const MAX_COVERS = 2500; // roughly 50-100 MB at list-thumbnail sizes
-const SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
+const SHELL = ["/", "/manifest.webmanifest", "/icon.svg", "/icon-192.png"];
+
+// Cache the shell plus the built JS/CSS that index.html points at. Without this, the
+// app's code is only cached once a page the worker controls requests it, so the first
+// offline open after an update could find the page but not its script.
+async function precache() {
+  const cache = await caches.open(CACHE);
+  await cache.addAll(SHELL);
+  const html = await (await cache.match("/")).text();
+  const assets = [...new Set(html.match(/\/assets\/[^"']+\.(?:js|css)/g) || [])];
+  await cache.addAll(assets);
+}
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -30,7 +44,7 @@ async function trimCovers() {
 
 async function coverFirst(req) {
   const cache = await caches.open(COVERS);
-  const hit = await cache.match(req);
+  const hit = await cache.match(req, MATCH);
   if (hit) return hit;
   const res = await fetch(req);
   if (res.ok) {
@@ -53,10 +67,10 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // Built assets have hashed names, so they never change: cache first.
-  if (p.startsWith("/assets/")) {
+  // Built assets have hashed names, so they never change: cache first. Shell files too.
+  if (p.startsWith("/assets/") || SHELL.includes(p) && p !== "/") {
     e.respondWith(
-      caches.match(req).then(
+      caches.match(req, MATCH).then(
         (hit) =>
           hit ||
           fetch(req).then((res) => {
@@ -70,6 +84,8 @@ self.addEventListener("fetch", (e) => {
 
   if (p.startsWith("/api/") || req.mode === "navigate") {
     const key = req.mode === "navigate" ? "/" : req;
+    // When the app shell changes (a new deploy), cache its new scripts in the background.
+    if (req.mode === "navigate") e.waitUntil(new Promise((r) => setTimeout(r, 3000)).then(precache).catch(() => {}));
     e.respondWith(
       fetch(req)
         .then((res) => {
@@ -79,7 +95,7 @@ self.addEventListener("fetch", (e) => {
           }
           return res;
         })
-        .catch(() => caches.match(key).then((hit) => hit || Response.error())),
+        .catch(() => caches.match(key, MATCH).then((hit) => hit || Response.error())),
     );
   }
 });
