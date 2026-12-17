@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../lib/types";
 import { requireRole } from "../lib/access";
 import { fail } from "../lib/errors";
-import { resolveCover, storeUploadedCover } from "../lib/covers";
+import { proxiedCover, resolveCover, storeUploadedCover, thumbOf } from "../lib/covers";
 import { toIsbn10, toIsbn13 } from "../lib/isbn";
 import { newId, now } from "../lib/util";
 
@@ -51,7 +51,8 @@ const toJson = (b: BookRow) => ({
   authors: JSON.parse(b.authors) as string[],
   publisher: b.publisher,
   year: b.year,
-  coverUrl: b.cover_key ? `/api/v1/covers/${b.cover_key}` : b.cover_url,
+  coverUrl: b.cover_key ? `/api/v1/covers/${b.cover_key}` : b.cover_url ? proxiedCover(b.cover_url) : null,
+  coverThumbUrl: b.cover_key ? `/api/v1/covers/${b.cover_key}` : b.cover_url ? proxiedCover(thumbOf(b.cover_url)) : null,
   shopUrl: b.shop_url,
   notes: b.notes,
   removed: b.removed_at ? { at: b.removed_at, reason: b.removed_reason, note: b.removed_note } : null,

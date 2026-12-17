@@ -75,7 +75,7 @@ export default function CatalogueView({ catalogue, tab }: { catalogue: Catalogue
                 navigate(`/book/${b.id}`);
               }}
             >
-              <Cover url={b.coverUrl} title={b.title} size="sm" />
+              <Cover url={b.coverThumbUrl} title={b.title} size="sm" />
               <div className="book-meta">
                 <strong>{b.title}</strong>
                 <span>{b.authors.join(", ") || "Unknown author"}</span>

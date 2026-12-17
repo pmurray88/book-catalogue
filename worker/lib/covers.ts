@@ -1,6 +1,12 @@
 const MAX_BYTES = 5 * 1024 * 1024;
 
 /** Copies a remote cover image into R2 so covers load fast and never break. Returns the key or null. */
+/** Same-origin URL for a remote cover, served via the cache proxy in index.ts. */
+export const proxiedCover = (url: string) => `/api/v1/cover-proxy?u=${encodeURIComponent(url)}`;
+
+/** Smaller version for list thumbnails (Open Library offers -S/-M/-L sizes). */
+export const thumbOf = (url: string) => url.replace(/-L\.jpg$/, "-M.jpg");
+
 /** Only cover links from the book data sources are accepted. */
 export const isAllowedCoverUrl = (url: string) =>
   /^https:\/\/(covers\.openlibrary\.org|books\.google\.com|books\.googleusercontent\.com)\//.test(url);

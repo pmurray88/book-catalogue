@@ -18,6 +18,7 @@ export interface Book {
   publisher: string | null;
   year: number | null;
   coverUrl: string | null;
+  coverThumbUrl: string | null;
   shopUrl: string | null;
   notes: string | null;
   removed: { at: number; reason: string; note: string | null } | null;
@@ -116,5 +117,8 @@ export const api = {
   removeMember: (cid: string, userId: string) => call(`/catalogues/${cid}/members/${userId}`, { method: "DELETE" }),
   deleteWishlistItem: (cid: string, bid: string) => call(`${books(cid)}/${bid}`, { method: "DELETE" }),
 };
+
+/** Routes a lookup result's remote cover through the app's cache. */
+export const proxiedCover = (url: string | null) => (url ? `/api/v1/cover-proxy?u=${encodeURIComponent(url)}` : null);
 
 export const canEdit = (role?: Role) => role === "owner" || role === "editor";

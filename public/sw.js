@@ -1,7 +1,12 @@
-// Minimal offline support: the app shell is cached, and catalogue reads are
-// network-first with the last response kept for offline browsing. Writes always
-// need a connection.
-const CACHE = "bc-v1";
+// Offline support and cover caching.
+// - App shell: cached on install.
+// - Covers: cache first, kept in their own cache with a cap, so they show instantly
+//   after the first view and work offline.
+// - Catalogue reads and page loads: network first, last response kept for offline browsing.
+// - Writes, sign-in and ISBN lookups always go to the network.
+const CACHE = "bc-v2";
+const COVERS = "bc-covers-v1";
+const MAX_COVERS = 2500; // roughly 50-100 MB at list-thumbnail sizes
 const SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (e) => {
@@ -10,19 +15,46 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== COVERS).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
   );
 });
+
+async function trimCovers() {
+  const cache = await caches.open(COVERS);
+  const keys = await cache.keys(); // insertion order, oldest first
+  for (let i = 0; i < keys.length - MAX_COVERS; i++) await cache.delete(keys[i]);
+}
+
+async function coverFirst(req) {
+  const cache = await caches.open(COVERS);
+  const hit = await cache.match(req);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok) {
+    await cache.put(req, res.clone());
+    trimCovers();
+  }
+  return res;
+}
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  if (url.pathname.startsWith("/api/v1/auth") || url.pathname.startsWith("/api/v1/lookup")) return;
+  const p = url.pathname;
+  if (p.startsWith("/api/v1/auth") || p.startsWith("/api/v1/lookup")) return;
 
-  // Covers and built assets: cache first.
-  if (url.pathname.startsWith("/api/v1/covers/") || url.pathname.startsWith("/assets/")) {
+  if (p === "/api/v1/cover-proxy" || p.startsWith("/api/v1/covers/")) {
+    e.respondWith(coverFirst(req));
+    return;
+  }
+
+  // Built assets have hashed names, so they never change: cache first.
+  if (p.startsWith("/assets/")) {
     e.respondWith(
       caches.match(req).then(
         (hit) =>
@@ -36,18 +68,18 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // API reads and page navigations: network first, fall back to cache.
-  if (url.pathname.startsWith("/api/") || req.mode === "navigate") {
+  if (p.startsWith("/api/") || req.mode === "navigate") {
+    const key = req.mode === "navigate" ? "/" : req;
     e.respondWith(
       fetch(req)
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req.mode === "navigate" ? "/" : req, copy));
+            caches.open(CACHE).then((c) => c.put(key, copy));
           }
           return res;
         })
-        .catch(() => caches.match(req.mode === "navigate" ? "/" : req).then((hit) => hit || Response.error())),
+        .catch(() => caches.match(key).then((hit) => hit || Response.error())),
     );
   }
 });

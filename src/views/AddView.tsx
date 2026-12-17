@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type FormEvent } from "react";
-import { api, ApiError, type Catalogue, type ListKind, type Lookup } from "../api";
+import { api, ApiError, proxiedCover, type Catalogue, type ListKind, type Lookup } from "../api";
 import { navigate } from "../router";
 import BookForm, { emptyForm, toInput, type BookFormValues } from "../components/BookForm";
 import Cover from "../components/Cover";
@@ -111,7 +111,7 @@ export default function AddView({ catalogue, list, onChanged }: { catalogue: Cat
           {!step.found && step.values.isbn && <p className="notice">We couldn't find that ISBN. Fill in the details below.</p>}
           {step.found && (
             <div className="preview">
-              <Cover url={step.coverUrl} title={step.values.title} size="md" />
+              <Cover url={proxiedCover(step.coverUrl)} title={step.values.title} size="md" />
               <p className="muted">Check the details, then save.</p>
             </div>
           )}
