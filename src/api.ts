@@ -147,7 +147,8 @@ export const proxiedCover = (url: string | null) => (url ? `/api/v1/cover-proxy?
 
 /** Amazon UK search for a book: by ISBN when known (most precise), otherwise title and author. */
 export const amazonSearchUrl = (b: { isbn13: string | null; isbn10?: string | null; title: string; authors: string[] }) => {
-  const q = b.isbn10 ?? b.isbn13 ?? [b.title, b.authors[0]].filter(Boolean).join(" ");
+  // Title and author read naturally in Amazon's results; ISBN only if there's no title.
+  const q = [b.title, b.authors[0]].filter(Boolean).join(" ").trim() || b.isbn13 || b.isbn10 || "";
   return `https://www.amazon.co.uk/s?k=${encodeURIComponent(q)}&i=stripbooks`;
 };
 

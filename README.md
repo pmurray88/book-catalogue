@@ -10,7 +10,7 @@ Built on Cloudflare's free tier as a portfolio project.
 - **Barcode scanning** in the phone browser (ZXing), with ISBN lookup via Open Library and Google Books as fallback, or search by title or author.
 - **Covers** from Open Library or Google Books; with R2 turned on they're copied into storage and you can upload your own photo.
 - **Catalogue** with search, sort, edit, and remove with a reason (sold, donated, lost, other) and restore.
-- **Wishlist** with shop links (or an automatic "Find on Amazon" search) and one-tap "Bought it" to move a book into the catalogue.
+- **Wishlist** with shop links (or an automatic "Find on Amazon" title and author search) and one-tap "Bought it" to move a book into the catalogue.
 - **Sharing**: invite people by email as viewer or editor, change roles or remove access; invites are picked up when the person first signs in.
 - **Per-catalogue roles** (owner, editor, viewer) enforced on every API call.
 - **Installable PWA** with offline browsing of the last-loaded catalogue.
