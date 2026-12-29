@@ -77,6 +77,13 @@ button.link { background: none; color: var(--primary); padding: 8px 0; min-heigh
 .tabs button.active { background: var(--primary); color: var(--primary-text); }
 .toolbar { display: flex; gap: 8px; margin: 12px 0; }
 .toolbar select { width: auto; }
+.search-field { position: relative; flex: 1; min-width: 0; }
+.search-field input { padding-right: 48px; }
+.search-field input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.clear-search {
+  position: absolute; right: 0; top: 0; bottom: 0; width: 48px; min-height: 0; padding: 0;
+  background: none; color: var(--muted); font-size: 1.5rem; font-weight: 400; line-height: 1; border-radius: 0 10px 10px 0;
+}
 
 .book-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .book-list a { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: var(--radius); background: var(--surface); color: inherit; text-decoration: none; border: 1px solid var(--border); }

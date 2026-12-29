@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError, canEdit, type Book, type Catalogue } from "../api";
 import { loadList, saveList, searchAndSort } from "../offline";
 import { navigate } from "../router";
@@ -13,6 +13,7 @@ export default function CatalogueView({ catalogue, tab }: { catalogue: Catalogue
   const [sort, setSort] = useState(() => localStorage.getItem("sort") ?? "added");
 
   const [offline, setOffline] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     localStorage.setItem("sort", sort);
@@ -39,19 +40,42 @@ export default function CatalogueView({ catalogue, tab }: { catalogue: Catalogue
 
   const editable = canEdit(catalogue.role);
   const setTab = (t: Tab) => navigate(t === "owned" ? "/" : `/?tab=${t}`);
+  // While searching, the open tab shows how many books match, e.g. "Books (3 of 120)".
+  const searching = q.trim() !== "" && books !== null;
+  const tabLabel = (t: Tab) => {
+    const name = t === "owned" ? "Books" : t === "wishlist" ? "Wishlist" : "Removed";
+    const total = t === "owned" ? catalogue.book_count : t === "wishlist" ? catalogue.wishlist_count : null;
+    if (searching && t === tab) return total === null ? `${name} (${books.length})` : `${name} (${books.length} of ${total})`;
+    return total === null ? name : `${name} (${total})`;
+  };
 
   return (
     <>
       <nav className="tabs" aria-label="Lists">
         {(["owned", "wishlist", "removed"] as Tab[]).map((t) => (
           <button key={t} className={t === tab ? "active" : ""} aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>
-            {t === "owned" ? `Books (${catalogue.book_count})` : t === "wishlist" ? `Wishlist (${catalogue.wishlist_count})` : "Removed"}
+            {tabLabel(t)}
           </button>
         ))}
       </nav>
 
       <div className="toolbar">
-        <input type="search" placeholder="Search title, author or ISBN" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="search-field">
+          <input ref={searchRef} type="search" placeholder="Search title, author or ISBN" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+          {q && (
+            <button
+              type="button"
+              className="clear-search"
+              aria-label="Clear search"
+              onClick={() => {
+                setQ("");
+                searchRef.current?.focus();
+              }}
+            >
+              ×
+            </button>
+          )}
+        </div>
         {tab !== "removed" && (
           <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="added">Newest</option>
