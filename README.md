@@ -6,10 +6,11 @@ Built on Cloudflare's free tier as a portfolio project.
 
 ## Features (beta)
 - **Passwordless sign-in** with a one-time email link; sessions last 60 days per device.
-- **Barcode scanning** in the phone browser (ZXing), with ISBN lookup via Open Library and Google Books as fallback.
+- **Approved access only**: new email addresses become access requests. The admin (`ADMIN_EMAIL` secret) gets an email and approves or declines on `/admin/access`, and can invite someone to the app there. People the admin invites to a catalogue are approved automatically.
+- **Barcode scanning** in the phone browser (ZXing), with ISBN lookup via Open Library and Google Books as fallback, or search by title or author.
 - **Covers** from Open Library or Google Books; with R2 turned on they're copied into storage and you can upload your own photo.
 - **Catalogue** with search, sort, edit, and remove with a reason (sold, donated, lost, other) and restore.
-- **Wishlist** with shop links and one-tap "Bought it" to move a book into the catalogue.
+- **Wishlist** with shop links (or an automatic "Find on Amazon" search) and one-tap "Bought it" to move a book into the catalogue.
 - **Sharing**: invite people by email as viewer or editor, change roles or remove access; invites are picked up when the person first signs in.
 - **Per-catalogue roles** (owner, editor, viewer) enforced on every API call.
 - **Installable PWA** with offline browsing of the last-loaded catalogue.
@@ -48,6 +49,10 @@ Open http://localhost:5173, enter any email and use the on-screen development li
 | POST | `/api/v1/auth/logout` | signed in |
 | GET | `/api/v1/me` | signed in |
 | GET | `/api/v1/lookup/:isbn` | signed in |
+| GET | `/api/v1/search?q=` | signed in |
+| GET | `/api/v1/admin/access` | admin |
+| POST | `/api/v1/admin/access/:email/approve` \| `decline` | admin |
+| POST | `/api/v1/admin/invite` | admin |
 | GET/POST | `/api/v1/catalogues` | signed in |
 | GET | `/api/v1/catalogues/:id/books?list=&removed=&q=&sort=` | viewer |
 | POST | `/api/v1/catalogues/:id/books` | editor |

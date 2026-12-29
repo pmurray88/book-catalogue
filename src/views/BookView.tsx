@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, canEdit, type Book, type Catalogue } from "../api";
+import { amazonSearchUrl, api, ApiError, canEdit, type Book, type Catalogue } from "../api";
 import { navigate } from "../router";
 import BookForm, { toInput, type BookFormValues } from "../components/BookForm";
 import Cover from "../components/Cover";
@@ -141,10 +141,17 @@ export default function BookView({
             )}
           </dl>
 
-          {book.shopUrl && (
+          {book.shopUrl ? (
             <a className="button secondary" href={book.shopUrl} target="_blank" rel="noopener noreferrer">
               Open shop link ↗
             </a>
+          ) : (
+            book.list === "wishlist" &&
+            !book.removed && (
+              <a className="button secondary" href={amazonSearchUrl(book)} target="_blank" rel="noopener noreferrer">
+                Find on Amazon ↗
+              </a>
+            )
           )}
 
           {editable && mode === "view" && (

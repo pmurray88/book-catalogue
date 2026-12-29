@@ -3,3 +3,4 @@ APP_URL=http://localhost:5173
 DEV_SHOW_LINK=true
 # RESEND_API_KEY=
 # GOOGLE_BOOKS_API_KEY=
+# ADMIN_EMAIL=you@example.com  (who approves access requests)

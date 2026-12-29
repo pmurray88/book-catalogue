@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
 import type { AppEnv } from "../lib/types";
 import { fail } from "../lib/errors";
-import { sendMagicLink } from "../lib/email";
+import { notifyAdminOfRequest, sendMagicLink } from "../lib/email";
 import { requireUser, SESSION_COOKIE, SESSION_DAYS } from "../lib/session";
 import { DAY, isEmail, MINUTE, newId, normaliseEmail, now, randomToken, sha256 } from "../lib/util";
 
@@ -17,11 +17,20 @@ auth.post("/request", async (c) => {
   const email = normaliseEmail(body.email ?? "");
   if (!isEmail(email)) return fail(400, "Enter a valid email address");
 
-  const allowed = c.env.ALLOWED_EMAILS.split(",").map(normaliseEmail).filter(Boolean);
-  const invited = await c.env.DB.prepare("SELECT 1 FROM invites WHERE email = ? AND accepted_at IS NULL").bind(email).first();
-  const known = await c.env.DB.prepare("SELECT 1 FROM users WHERE email = ?").bind(email).first();
-  if (allowed.length && !allowed.includes(email) && !invited && !known) {
-    // Same response as success, so the endpoint doesn't reveal who has access.
+  // Access guard: existing users, the admin, people the admin invited (to the app or a
+  // catalogue) and approved requests get a sign-in link. Anyone else becomes an access
+  // request. The response is the same either way, so this doesn't reveal who has access.
+  const db = c.env.DB;
+  const admin = normaliseEmail(c.env.ADMIN_EMAIL ?? "");
+  const known = await db.prepare("SELECT 1 FROM users WHERE email = ?").bind(email).first();
+  const access = await db.prepare("SELECT status FROM access_requests WHERE email = ?").bind(email).first<{ status: string }>();
+  const invitedByAdmin = await db
+    .prepare("SELECT 1 FROM invites i JOIN users u ON u.id = i.invited_by WHERE i.email = ? AND i.accepted_at IS NULL AND u.email = ?")
+    .bind(email, admin)
+    .first();
+  const approved = Boolean(known) || email === admin || access?.status === "approved" || Boolean(invitedByAdmin);
+  if (!approved) {
+    await recordAccessRequest(c.env, email, access?.status);
     return c.json({ ok: true });
   }
 
@@ -101,3 +110,30 @@ auth.post("/logout", requireUser, async (c) => {
   deleteCookie(c, SESSION_COOKIE, { path: "/" });
   return c.json({ ok: true });
 });
+
+const ADMIN_EMAILS_PER_HOUR = 10;
+
+/**
+ * Creates or refreshes an access request. The admin is emailed only for a brand-new request
+ * (repeat requests and declined addresses don't email again), and at most a few times an
+ * hour overall, so a flood of fake addresses can't flood the admin's inbox.
+ */
+async function recordAccessRequest(env: AppEnv["Bindings"], email: string, status: string | undefined) {
+  const t = now();
+  if (status) {
+    if (status === "pending") {
+      await env.DB.prepare("UPDATE access_requests SET last_requested_at = ?, request_count = request_count + 1 WHERE email = ?").bind(t, email).run();
+    }
+    return;
+  }
+  await env.DB.prepare("INSERT INTO access_requests (email, status, requested_at, last_requested_at) VALUES (?, 'pending', ?, ?)").bind(email, t, t).run();
+  if (!env.ADMIN_EMAIL) return;
+  const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM access_requests WHERE notified_at > ?").bind(t - 60 * MINUTE).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= ADMIN_EMAILS_PER_HOUR) return;
+  try {
+    await notifyAdminOfRequest(env, email);
+    await env.DB.prepare("UPDATE access_requests SET notified_at = ? WHERE email = ?").bind(t, email).run();
+  } catch (err) {
+    console.warn("Couldn't email the admin about an access request", err);
+  }
+}

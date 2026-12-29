@@ -29,7 +29,13 @@ export function LoginView() {
       {state === "sent" ? (
         <div className="stack">
           <p>
-            We've sent a sign-in link to <strong>{email}</strong>. Open it on this device to sign in. It works once and expires in 15 minutes.
+            Check your email at <strong>{email}</strong>.
+          </p>
+          <p>
+            If you already have access, we've sent you a sign-in link. Open it on this device; it works once and expires in 15 minutes.
+          </p>
+          <p>
+            If you're new, your request has been sent for approval, and you'll get an email once you're approved.
           </p>
           {devLink && (
             <a className="button" href={devLink}>
@@ -42,14 +48,14 @@ export function LoginView() {
         </div>
       ) : (
         <form className="stack" onSubmit={submit}>
-          <p>Enter your email and we'll send you a link to sign in. No password needed.</p>
+          <p>Enter your email to sign in or ask for access. No password needed.</p>
           <label>
             Email
             <input type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           {error && <p className="error" role="alert">{error}</p>}
           <button type="submit" disabled={state === "sending"}>
-            {state === "sending" ? "Sending…" : "Email me a sign-in link"}
+            {state === "sending" ? "Sending…" : "Continue"}
           </button>
         </form>
       )}

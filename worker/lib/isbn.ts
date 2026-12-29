@@ -85,6 +85,73 @@ async function googleBooks(isbn13: string, key?: string): Promise<BookLookup | n
   };
 }
 
+export interface SearchResult {
+  isbn13: string | null;
+  title: string;
+  authors: string[];
+  publisher: string | null;
+  year: number | null;
+  coverUrl: string | null;
+}
+
+/** First valid ISBN-13 in a list (preferring 978/979 13-digit ones), converting ISBN-10s if needed. */
+function pickIsbn(isbns: string[] | undefined): string | null {
+  for (const i of isbns ?? []) if (i.length === 13 && toIsbn13(i)) return i;
+  for (const i of isbns ?? []) {
+    const c = toIsbn13(i);
+    if (c) return c;
+  }
+  return null;
+}
+
+/**
+ * Title/author search: one Open Library search.json call (their recommended search API),
+ * with Google Books as fallback when Open Library finds nothing.
+ */
+export async function searchBooks(q: string, googleKey?: string): Promise<SearchResult[]> {
+  const ol = new URL("https://openlibrary.org/search.json");
+  ol.searchParams.set("q", q);
+  ol.searchParams.set("fields", "title,subtitle,author_name,cover_i,isbn,first_publish_year,publisher");
+  ol.searchParams.set("limit", "12");
+  ol.searchParams.set("lang", "en");
+  try {
+    const res = await fetch(ol, { headers: { "User-Agent": "BookCatalogue/0.1 (family book catalogue)" } });
+    if (res.ok) {
+      const data = (await res.json()) as { docs?: any[] };
+      const results = (data.docs ?? []).filter((d) => d.title).map((d) => ({
+        isbn13: pickIsbn(d.isbn),
+        title: d.subtitle ? `${d.title}: ${d.subtitle}` : d.title,
+        authors: d.author_name ?? [],
+        publisher: d.publisher?.[0] ?? null,
+        year: d.first_publish_year ?? null,
+        coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : null,
+      }));
+      if (results.length) return results;
+    }
+  } catch {
+    // fall through to Google
+  }
+  const gb = new URL("https://www.googleapis.com/books/v1/volumes");
+  gb.searchParams.set("q", q);
+  gb.searchParams.set("maxResults", "12");
+  gb.searchParams.set("printType", "books");
+  if (googleKey) gb.searchParams.set("key", googleKey);
+  const res = await fetch(gb).catch(() => null);
+  if (!res?.ok) return [];
+  const data = (await res.json()) as { items?: { volumeInfo: any }[] };
+  return (data.items ?? []).map(({ volumeInfo: v }) => {
+    const img = v.imageLinks?.thumbnail ?? v.imageLinks?.smallThumbnail;
+    return {
+      isbn13: pickIsbn((v.industryIdentifiers ?? []).map((x: { identifier: string }) => x.identifier)),
+      title: v.subtitle ? `${v.title}: ${v.subtitle}` : v.title,
+      authors: v.authors ?? [],
+      publisher: v.publisher ?? null,
+      year: yearOf(v.publishedDate),
+      coverUrl: img ? img.replace("http://", "https://").replace("&edge=curl", "") : null,
+    };
+  });
+}
+
 /** Open Library first, Google Books as fallback; fills gaps (e.g. a missing cover) from the other source. */
 export async function lookupIsbn(isbn13: string, googleKey?: string): Promise<BookLookup | null> {
   const ol = await openLibrary(isbn13).catch(() => null);

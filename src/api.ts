@@ -52,6 +52,25 @@ export interface BookInput {
 export interface Member { userId: string; email: string; role: Role; joinedAt: number; isYou: boolean }
 export interface Invite { id: string; email: string; role: Role; createdAt: number }
 
+export interface AccessRequest {
+  email: string;
+  status: "pending" | "approved" | "declined";
+  source: "request" | "invite";
+  requestedAt: number;
+  lastRequestedAt: number;
+  requestCount: number;
+  decidedAt: number | null;
+}
+
+export interface SearchResult {
+  isbn13: string | null;
+  title: string;
+  authors: string[];
+  publisher: string | null;
+  year: number | null;
+  coverUrl: string | null;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -79,12 +98,13 @@ export const api = {
   requestLink: (email: string) => call<{ ok: true; devLink?: string }>("/auth/request", { method: "POST", body: json({ email }) }),
   verify: (token: string) => call<{ user: User }>("/auth/verify", { method: "POST", body: json({ token }) }),
   logout: () => call("/auth/logout", { method: "POST" }),
-  me: () => call<{ user: User; features: Features }>("/me"),
+  me: () => call<{ user: User; features: Features; admin: { pendingRequests: number } | null }>("/me"),
 
   catalogues: () => call<{ catalogues: Catalogue[] }>("/catalogues"),
   createCatalogue: (name: string) => call<{ catalogue: Catalogue }>("/catalogues", { method: "POST", body: json({ name }) }),
   renameCatalogue: (cid: string, name: string) => call("/catalogues/" + cid, { method: "PATCH", body: json({ name }) }),
 
+  search: (q: string) => call<{ results: SearchResult[] }>(`/search?q=${encodeURIComponent(q)}`),
   lookup: (isbn: string) => call<{ book: Lookup }>(`/lookup/${encodeURIComponent(isbn)}`),
 
   listBooks: (cid: string, opts: { list?: ListKind; removed?: boolean; q?: string; sort?: string }) => {
@@ -115,10 +135,20 @@ export const api = {
   cancelInvite: (cid: string, id: string) => call(`/catalogues/${cid}/members/invites/${id}`, { method: "DELETE" }),
   setRole: (cid: string, userId: string, role: Role) => call(`/catalogues/${cid}/members/${userId}`, { method: "PATCH", body: json({ role }) }),
   removeMember: (cid: string, userId: string) => call(`/catalogues/${cid}/members/${userId}`, { method: "DELETE" }),
+  accessRequests: () => call<{ requests: AccessRequest[] }>("/admin/access"),
+  approveAccess: (email: string) => call<{ ok: true; emailSent: boolean }>(`/admin/access/${encodeURIComponent(email)}/approve`, { method: "POST" }),
+  declineAccess: (email: string) => call(`/admin/access/${encodeURIComponent(email)}/decline`, { method: "POST" }),
+  inviteToApp: (email: string) => call<{ ok: true; emailSent: boolean }>("/admin/invite", { method: "POST", body: json({ email }) }),
   deleteWishlistItem: (cid: string, bid: string) => call(`${books(cid)}/${bid}`, { method: "DELETE" }),
 };
 
 /** Routes a lookup result's remote cover through the app's cache. */
 export const proxiedCover = (url: string | null) => (url ? `/api/v1/cover-proxy?u=${encodeURIComponent(url)}` : null);
+
+/** Amazon UK search for a book: by ISBN when known (most precise), otherwise title and author. */
+export const amazonSearchUrl = (b: { isbn13: string | null; isbn10?: string | null; title: string; authors: string[] }) => {
+  const q = b.isbn10 ?? b.isbn13 ?? [b.title, b.authors[0]].filter(Boolean).join(" ");
+  return `https://www.amazon.co.uk/s?k=${encodeURIComponent(q)}&i=stripbooks`;
+};
 
 export const canEdit = (role?: Role) => role === "owner" || role === "editor";

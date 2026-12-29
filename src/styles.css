@@ -128,3 +128,7 @@ h2 { font-size: 1.1rem; margin: 0 0 8px; }
 .person strong { overflow-wrap: anywhere; }
 .person select { width: auto; align-self: flex-start; padding: 8px 12px; }
 button.small { min-height: 44px; padding: 8px 12px; font-size: 0.9rem; }
+.stack-tight { display: flex; flex-direction: column; gap: 6px; }
+.notice-button { display: block; width: 100%; text-align: left; color: var(--text); font-weight: 600; }
+button.result { display: flex; gap: 12px; align-items: center; width: 100%; padding: 8px; border-radius: var(--radius); background: var(--surface); color: inherit; border: 1px solid var(--border); text-align: left; font-weight: 400; }
+.detail > .button { display: block; margin-top: 8px; }

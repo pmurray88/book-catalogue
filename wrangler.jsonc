@@ -30,9 +30,7 @@
   "vars": {
     // Public URL used in magic link emails. Overridden in .dev.vars locally.
     "APP_URL": "https://books.petebuilds.co.uk",
-    "EMAIL_FROM": "Book Catalogue <books@petebuilds.co.uk>",
-    // Comma-separated allowlist. Empty means anyone can sign in.
-    "ALLOWED_EMAILS": ""
+    "EMAIL_FROM": "Book Catalogue <books@petebuilds.co.uk>"
   }
-  // Secrets (set with `wrangler secret put`): RESEND_API_KEY, GOOGLE_BOOKS_API_KEY (optional)
+  // Secrets (set with `wrangler secret put`): RESEND_API_KEY, ADMIN_EMAIL (approves access; kept out of the repo), GOOGLE_BOOKS_API_KEY (optional)
 }

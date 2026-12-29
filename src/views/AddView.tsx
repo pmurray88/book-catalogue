@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type FormEvent } from "react";
-import { api, ApiError, proxiedCover, type Catalogue, type ListKind, type Lookup } from "../api";
+import { api, ApiError, proxiedCover, type Catalogue, type ListKind, type Lookup, type SearchResult } from "../api";
 import { navigate } from "../router";
 import BookForm, { emptyForm, toInput, type BookFormValues } from "../components/BookForm";
 import Cover from "../components/Cover";
@@ -9,11 +9,14 @@ const Scanner = lazy(() => import("../components/Scanner"));
 type Step =
   | { kind: "scan" }
   | { kind: "looking"; isbn: string }
+  | { kind: "searching"; q: string }
+  | { kind: "results"; q: string; results: SearchResult[] }
   | { kind: "review"; values: BookFormValues; coverUrl: string | null; found: boolean; duplicate: string | null };
 
 export default function AddView({ catalogue, list, onChanged }: { catalogue: Catalogue; list: ListKind; onChanged: () => void }) {
   const [step, setStep] = useState<Step>({ kind: "scan" });
   const [isbn, setIsbn] = useState("");
+  const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,6 +41,37 @@ export default function AddView({ catalogue, list, onChanged }: { catalogue: Cat
       }
       setStep({ kind: "review", values: { ...emptyForm, isbn: code }, coverUrl: null, found: false, duplicate });
     }
+  };
+
+  // Searches run on submit, not per keystroke, to stay well within Open Library's rate limit.
+  const runSearch = async (e: FormEvent) => {
+    e.preventDefault();
+    const q = query.trim();
+    if (q.length < 2) return;
+    setError(null);
+    setAdded(null);
+    setStep({ kind: "searching", q });
+    try {
+      const { results } = await api.search(q);
+      setStep({ kind: "results", q, results });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Search failed");
+      setStep({ kind: "scan" });
+    }
+  };
+
+  const pick = async (r: SearchResult) => {
+    const dup = r.isbn13 ? await api.checkDuplicate(catalogue.id, r.isbn13).catch(() => ({ duplicate: null })) : { duplicate: null };
+    const duplicate = dup.duplicate
+      ? `“${dup.duplicate.title}” is already ${dup.duplicate.list === "wishlist" ? "on the wishlist" : "in the catalogue"}.`
+      : null;
+    setStep({
+      kind: "review",
+      values: { ...emptyForm, isbn: r.isbn13 ?? "", title: r.title, authors: r.authors.join(", "), publisher: r.publisher ?? "", year: r.year ? String(r.year) : "" },
+      coverUrl: r.coverUrl,
+      found: true,
+      duplicate,
+    });
   };
 
   const submitIsbn = (e: FormEvent) => {
@@ -72,13 +106,14 @@ export default function AddView({ catalogue, list, onChanged }: { catalogue: Cat
 
       {added && (
         <p className="success" role="status">
-          Added “{added}”. Scan the next one, or tap Done.
+          Added “{added}”. Add the next one, or tap Done.
         </p>
       )}
       {error && <p className="error" role="alert">{error}</p>}
 
       {step.kind === "scan" && (
         <div className="stack">
+          {list === "wishlist" && <SearchForm query={query} setQuery={setQuery} onSubmit={runSearch} />}
           <Suspense fallback={<div className="scanner" />}>
             <Scanner onScan={lookup} />
           </Suspense>
@@ -93,6 +128,7 @@ export default function AddView({ catalogue, list, onChanged }: { catalogue: Cat
             />
             <button type="submit">Look up</button>
           </form>
+          {list === "owned" && <SearchForm query={query} setQuery={setQuery} onSubmit={runSearch} />}
           <button className="secondary" onClick={() => setStep({ kind: "review", values: emptyForm, coverUrl: null, found: false, duplicate: null })}>
             Enter details by hand
           </button>
@@ -100,6 +136,36 @@ export default function AddView({ catalogue, list, onChanged }: { catalogue: Cat
       )}
 
       {step.kind === "looking" && <p className="muted">Looking up {step.isbn}…</p>}
+      {step.kind === "searching" && <p className="muted">Searching for “{step.q}”…</p>}
+      {step.kind === "results" && (
+        <div className="stack">
+          <p className="muted">
+            {step.results.length ? `Results for “${step.q}”. Tap the right book.` : `Nothing found for “${step.q}”. Try other words, or enter it by hand.`}
+          </p>
+          <ul className="book-list">
+            {step.results.map((r, i) => (
+              <li key={`${r.isbn13 ?? r.title}-${i}`}>
+                <button className="result" onClick={() => pick(r)}>
+                  <Cover url={proxiedCover(r.coverUrl?.replace(/-L\.jpg$/, "-M.jpg") ?? null)} title={r.title} size="sm" />
+                  <span className="book-meta">
+                    <strong>{r.title}</strong>
+                    <span>{r.authors.join(", ") || "Unknown author"}</span>
+                    {r.year && <span>{r.year}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="row">
+            <button className="secondary grow" onClick={() => setStep({ kind: "scan" })}>
+              Search again
+            </button>
+            <button className="secondary grow" onClick={() => setStep({ kind: "review", values: { ...emptyForm, title: step.q }, coverUrl: null, found: false, duplicate: null })}>
+              Enter by hand
+            </button>
+          </div>
+        </div>
+      )}
 
       {step.kind === "review" && (
         <div className="stack">
@@ -139,4 +205,21 @@ function fromLookup(b: Lookup): BookFormValues {
     publisher: b.publisher ?? "",
     year: b.year ? String(b.year) : "",
   };
+}
+
+function SearchForm({ query, setQuery, onSubmit }: { query: string; setQuery: (q: string) => void; onSubmit: (e: FormEvent) => void }) {
+  return (
+    <form className="row" onSubmit={onSubmit} role="search">
+      <input
+        className="grow"
+        type="search"
+        enterKeyHint="search"
+        placeholder="Search by title or author"
+        aria-label="Search by title or author"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      <button type="submit">Search</button>
+    </form>
+  );
 }

@@ -12,6 +12,7 @@ https://claude.ai/artifact/LacsDv1yoARnEVhNSywUyt (read it with the Claude Docs 
 ## Rules
 - The web app talks to the backend **only** through `/api/v1` (see `src/api.ts`). A future iOS client must be able to do everything the web app does, so no server-rendered shortcuts or web-only endpoints.
 - Auth: own magic-link flow (`worker/routes/auth.ts`). Sessions work as an httpOnly cookie **or** `Authorization: Bearer <token>`. Tokens are stored only as SHA-256 hashes.
+- Access is approval-only: `/auth/request` only sends a link to existing users, the admin (`ADMIN_EMAIL` secret), approved `access_requests`, or people with a pending catalogue invite from the admin; anyone else gets the same neutral reply and a pending request. Admin routes (`worker/routes/admin.ts`) return 404 to everyone else.
 - Every catalogue-scoped handler calls `requireRole()` (`worker/lib/access.ts`) before touching data. Non-members get 404, under-privileged members 403. Never rely on the UI hiding buttons.
 - Schema changes go in a new numbered file in `migrations/`; never edit an applied migration.
 - Owned books and wishlist items share the `books` table (`list` = `owned` | `wishlist`). Removing an owned book is a soft delete (`removed_at` + reason); wishlist items are hard-deleted.
